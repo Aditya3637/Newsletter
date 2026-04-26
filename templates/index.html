@@ -67,6 +67,29 @@
         <span class="toggle-arrow">▼</span>
       </summary>
       <div class="advanced-body">
+        <!-- Branding row -->
+        <div class="form-row" style="margin-bottom:14px">
+          <div class="form-col">
+            <label class="form-label" for="nl_title">Newsletter Title <span style="font-weight:400;color:#94A3B8">(optional)</span></label>
+            <input id="nl_title" name="nl_title" type="text" class="form-input"
+              placeholder="e.g. India Energy Weekly" maxlength="80"/>
+          </div>
+          <div class="form-col">
+            <label class="form-label" for="author_name">Author / Publisher Name <span style="font-weight:400;color:#94A3B8">(optional)</span></label>
+            <input id="author_name" name="author_name" type="text" class="form-input"
+              placeholder="e.g. Aditya Sharma" maxlength="60"/>
+          </div>
+        </div>
+        <div class="form-row" style="margin-bottom:14px">
+          <div class="form-col" style="max-width:180px">
+            <label class="form-label" for="brand_color">Brand Color</label>
+            <div style="display:flex;align-items:center;gap:10px">
+              <input id="brand_color" name="brand_color" type="color" value="#2563EB"
+                style="width:44px;height:36px;border:1px solid #E2E8F0;border-radius:6px;cursor:pointer;padding:2px"/>
+              <span id="colorHex" style="font-size:13px;color:#475569;font-family:monospace">#2563EB</span>
+            </div>
+          </div>
+        </div>
         <div class="form-row">
           <div class="form-col">
             <label class="form-label" for="region">Region Focus</label>

@@ -4,6 +4,13 @@
 // Homepage — audience card selection + form submit
 // ---------------------------------------------------------------------------
 document.addEventListener("DOMContentLoaded", () => {
+  // Brand color picker hex label sync
+  const colorInput = document.getElementById("brand_color");
+  const colorHex   = document.getElementById("colorHex");
+  if (colorInput && colorHex) {
+    colorInput.addEventListener("input", () => { colorHex.textContent = colorInput.value; });
+  }
+
   // Audience card radio selection
   document.querySelectorAll(".audience-card").forEach((card) => {
     card.addEventListener("click", () => {

@@ -806,6 +806,98 @@ details[open] .toggle-arrow { transform: rotate(180deg); }
 .footer-note { font-size: 11px; margin-top: 4px; color: var(--dark-600); }
 
 /* ============================================================
+   Toolbar extras
+   ============================================================ */
+.btn-preview-link {
+  color: var(--dark-400);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border: 1px solid var(--dark-700);
+  border-radius: 6px;
+  text-decoration: none;
+  transition: background .12s, color .12s;
+  margin-right: 6px;
+}
+.btn-preview-link:hover { background: var(--dark-700); color: #fff; text-decoration: none; }
+.word-count-label { font-size: 11px; color: var(--dark-600); min-width: 60px; }
+
+/* Regenerate button */
+.sec-btn-regen { color: #7C3AED; border-color: #DDD6FE; }
+.sec-btn-regen:hover { background: #F5F3FF; }
+
+/* Section nav reorder buttons */
+.section-nav-item-wrap {
+  display: flex;
+  align-items: center;
+}
+.section-nav-item-wrap .section-nav-item { flex: 1; }
+.reorder-btns { display: flex; flex-direction: column; gap: 1px; padding: 2px 4px 2px 0; }
+.reorder-btn {
+  background: transparent;
+  border: none;
+  color: var(--dark-400);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  line-height: 1.2;
+}
+.reorder-btn:hover { background: var(--dark-100); color: var(--dark-700); }
+
+/* ============================================================
+   Regenerate Modal
+   ============================================================ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+.modal-box {
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px 32px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: var(--shadow-lg);
+}
+.modal-title { font-size: 17px; font-weight: 700; color: var(--dark-800); margin-bottom: 8px; }
+.modal-desc { font-size: 13px; color: var(--dark-400); margin-bottom: 16px; }
+.modal-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--dark-200);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: var(--font-sans);
+  color: var(--dark-700);
+  resize: vertical;
+  outline: none;
+  margin-bottom: 16px;
+}
+.modal-textarea:focus { border-color: var(--blue-600); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.modal-btn {
+  padding: 9px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity .15s;
+}
+.modal-btn:disabled { opacity: .6; cursor: not-allowed; }
+.modal-btn-cancel { background: var(--dark-100); color: var(--dark-600); }
+.modal-btn-cancel:hover { background: var(--dark-200); }
+.modal-btn-confirm { background: #7C3AED; color: #fff; }
+.modal-btn-confirm:hover { background: #6D28D9; }
+
+/* ============================================================
    Responsive
    ============================================================ */
 @media (max-width: 768px) {

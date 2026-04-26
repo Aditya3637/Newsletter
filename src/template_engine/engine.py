@@ -35,18 +35,28 @@ def _build_quote_html(quote: dict) -> str:
 # Section builders
 # ---------------------------------------------------------------------------
 
-def _build_header(topic: str, audience_key: str, region: str) -> str:
+def _build_header(
+    topic: str,
+    audience_key: str,
+    region: str,
+    nl_title: str = "",
+    author_name: str = "",
+    brand_color: str = "#2563EB",
+) -> str:
     cfg = AUDIENCE_CONFIGS.get(audience_key, AUDIENCE_CONFIGS["executive"])
     issue_date = datetime.now(timezone.utc).strftime("%B %d, %Y")
     audience_label = cfg["name"]
+    display_title = nl_title or f"{topic} — Insights"
+    author_line = f'<span class="nl-author">By {_esc(author_name)}</span>' if author_name else ""
     return (
-        f'<div class="nl-header">'
+        f'<div class="nl-header" style="--brand-color:{_esc(brand_color)}">'
         f'<div class="nl-brand">AI Newsletter Creator</div>'
-        f'<h1 class="nl-title">{_esc(topic)} — Insights</h1>'
+        f'<h1 class="nl-title">{_esc(display_title)}</h1>'
         f'<div class="nl-meta">'
         f'<span class="nl-date">{issue_date}</span>'
         f'<span class="nl-audience">{audience_label} Edition</span>'
         f'<span class="nl-region">{_esc(region)}</span>'
+        f"{author_line}"
         f"</div></div>"
     )
 
@@ -197,6 +207,9 @@ def assemble_newsletter(
     company_spotlights: list[dict],
     charts: list[dict],
     region: str = "India",
+    nl_title: str = "",
+    author_name: str = "",
+    brand_color: str = "#2563EB",
 ) -> list[dict]:
     """
     Merge generated content into template section specs and return
@@ -206,7 +219,7 @@ def assemble_newsletter(
     sections = []
 
     builders = {
-        "header": lambda: _build_header(topic, audience_key, region),
+        "header": lambda: _build_header(topic, audience_key, region, nl_title, author_name, brand_color),
         "executive_summary": lambda: _build_executive_summary(exec_bullets),
         "top_news": lambda: _build_top_news(articles),
         "news_deep_dive": lambda: _build_news_deep_dive(articles),

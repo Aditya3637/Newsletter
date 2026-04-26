@@ -1,10 +1,12 @@
 """Flask application — AI-Powered Newsletter Creator."""
 import json
+import os
 import queue
 import threading
 import time
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 from flask import (
     Flask,
@@ -14,7 +16,6 @@ from flask import (
     render_template,
     request,
     send_file,
-    session,
     url_for,
 )
 
@@ -22,6 +23,9 @@ from config import AUDIENCE_CONFIGS
 
 app = Flask(__name__)
 app.secret_key = "nl-creator-secret-2026"
+
+DATA_DIR = Path("data")
+DATA_DIR.mkdir(exist_ok=True)
 
 # In-memory job store  {job_id: job_dict}
 _jobs: dict[str, dict] = {}
@@ -69,6 +73,7 @@ def _run_pipeline_thread(job_id: str) -> None:
         _update_job(job_id, status="processing")
         run_pipeline(job, _status)
         _update_job(job_id, status="done", progress=100)
+        _save_job(job_id)
     except Exception as exc:
         _update_job(job_id, status="error", status_message=str(exc))
         _push_sse(job_id, f"Error: {exc}", 0)
@@ -77,6 +82,68 @@ def _run_pipeline_thread(job_id: str) -> None:
         q = _sse_queues.get(job_id)
         if q:
             q.put(None)  # sentinel
+
+
+# ---------------------------------------------------------------------------
+# Persistence helpers
+# ---------------------------------------------------------------------------
+
+def _save_job(job_id: str) -> None:
+    """Persist a completed job to DATA_DIR/<job_id>.json."""
+    job = _get_job(job_id)
+    if not job:
+        return
+    path = DATA_DIR / f"{job_id}.json"
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f, ensure_ascii=False, default=str)
+    except Exception:
+        pass
+
+
+def _load_job(job_id: str) -> dict | None:
+    """Load a job from disk if not in memory."""
+    path = DATA_DIR / f"{job_id}.json"
+    if not path.exists():
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            job = json.load(f)
+        with _jobs_lock:
+            _jobs[job_id] = job
+        return job
+    except Exception:
+        return None
+
+
+def _get_job_or_load(job_id: str) -> dict | None:
+    """Return job from memory, falling back to disk."""
+    job = _get_job(job_id)
+    if job:
+        return job
+    return _load_job(job_id)
+
+
+def _list_saved_jobs() -> list[dict]:
+    """Return summary dicts for all persisted jobs, newest first."""
+    summaries = []
+    for p in sorted(DATA_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
+        try:
+            with open(p, encoding="utf-8") as f:
+                j = json.load(f)
+            summaries.append({
+                "id": j["id"],
+                "topic": j.get("topic", ""),
+                "audience": j.get("audience", ""),
+                "region": j.get("region", ""),
+                "status": j.get("status", ""),
+                "created_at": j.get("created_at", ""),
+                "section_count": len(j.get("sections", [])),
+                "article_count": len(j.get("articles", [])),
+            })
+        except Exception:
+            pass
+    return summaries
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +161,9 @@ def generate():
     audience = request.form.get("audience", "executive")
     region = (request.form.get("region") or "India").strip()
     time_range = request.form.get("time_range", "7d")
+    nl_title = (request.form.get("nl_title") or topic).strip()
+    author_name = (request.form.get("author_name") or "").strip()
+    brand_color = (request.form.get("brand_color") or "#2563EB").strip()
 
     if not topic:
         return redirect(url_for("index"))
@@ -104,6 +174,9 @@ def generate():
     job = {
         "id": job_id,
         "topic": topic,
+        "nl_title": nl_title,
+        "author_name": author_name,
+        "brand_color": brand_color,
         "audience": audience,
         "region": region,
         "time_range": time_range,
@@ -131,9 +204,12 @@ def generate():
 
 @app.route("/progress/<job_id>")
 def progress(job_id: str):
-    job = _get_job(job_id)
+    job = _get_job_or_load(job_id)
     if not job:
         return redirect(url_for("index"))
+    # Already done — skip straight to editor
+    if job["status"] == "done":
+        return redirect(url_for("editor", job_id=job_id))
     return render_template("progress.html", job=job)
 
 
@@ -149,12 +225,10 @@ def stream(job_id: str):
             try:
                 item = q.get(timeout=30)
             except queue.Empty:
-                # Heartbeat to keep connection alive
                 yield "data: {\"heartbeat\": true}\n\n"
                 continue
 
             if item is None:
-                # Pipeline finished — send final status
                 job = _get_job(job_id)
                 final = {
                     "message": job.get("status_message", "Done"),
@@ -170,16 +244,13 @@ def stream(job_id: str):
     return Response(
         _generate(),
         mimetype="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-        },
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
 @app.route("/editor/<job_id>")
 def editor(job_id: str):
-    job = _get_job(job_id)
+    job = _get_job_or_load(job_id)
     if not job:
         return redirect(url_for("index"))
     if job["status"] not in ("done", "error"):
@@ -191,7 +262,7 @@ def editor(job_id: str):
 @app.route("/editor/<job_id>/save", methods=["POST"])
 def save_section(job_id: str):
     """Save edited section content from the editor."""
-    job = _get_job(job_id)
+    job = _get_job_or_load(job_id)
     if not job:
         return jsonify({"error": "Job not found"}), 404
 
@@ -206,12 +277,96 @@ def save_section(job_id: str):
             break
 
     _update_job(job_id, sections=sections)
+    _save_job(job_id)
     return jsonify({"ok": True})
+
+
+@app.route("/editor/<job_id>/reorder", methods=["POST"])
+def reorder_sections(job_id: str):
+    """Reorder sections given a list of section IDs in new order."""
+    job = _get_job_or_load(job_id)
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
+
+    data = request.get_json()
+    new_order = data.get("order", [])  # list of section IDs
+
+    old_sections = {s["id"]: s for s in job.get("sections", [])}
+    reordered = [old_sections[sid] for sid in new_order if sid in old_sections]
+    # Append any sections not in new_order (shouldn't happen, but safety net)
+    present = {s["id"] for s in reordered}
+    for s in job.get("sections", []):
+        if s["id"] not in present:
+            reordered.append(s)
+
+    _update_job(job_id, sections=reordered)
+    _save_job(job_id)
+    return jsonify({"ok": True})
+
+
+@app.route("/editor/<job_id>/regenerate", methods=["POST"])
+def regenerate_section(job_id: str):
+    """Re-generate a single section using AI."""
+    job = _get_job_or_load(job_id)
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
+
+    data = request.get_json()
+    section_id = data.get("section_id", "")
+    instructions = data.get("instructions", "")
+
+    # Find the section
+    section = next((s for s in job.get("sections", []) if s["id"] == section_id), None)
+    if not section:
+        return jsonify({"error": "Section not found"}), 404
+
+    from src.processing.ai_processor import regenerate_section as regen_ai
+    from src.template_engine.engine import (
+        _build_executive_summary, _build_analysis,
+        _build_intro, _build_top_news, _build_company_spotlights,
+    )
+    from config import AUDIENCE_CONFIGS
+
+    audience_key = job.get("audience", "executive")
+    tone = AUDIENCE_CONFIGS.get(audience_key, AUDIENCE_CONFIGS["executive"])["tone"]
+    summaries = [a.get("summary", "") for a in job.get("articles", []) if a.get("summary")]
+    topic = job.get("topic", "")
+
+    try:
+        raw = regen_ai(
+            section_type=section_id,
+            current_content=section.get("html_content", ""),
+            topic=topic,
+            audience=audience_key,
+            tone=tone,
+            summaries=summaries,
+            instructions=instructions,
+        )
+        # Wrap plain text in paragraphs if it came back as plain text
+        if raw and not raw.strip().startswith("<"):
+            import re
+            paragraphs = [p.strip() for p in re.split(r"\n{2,}", raw.strip()) if p.strip()]
+            html = "".join(f"<p>{p}</p>" for p in paragraphs)
+        else:
+            html = raw
+
+        # Update the section
+        sections = job.get("sections", [])
+        for s in sections:
+            if s["id"] == section_id:
+                s["html_content"] = html
+                break
+        _update_job(job_id, sections=sections)
+        _save_job(job_id)
+        return jsonify({"ok": True, "html": html})
+
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
 
 
 @app.route("/editor/<job_id>/status")
 def job_status(job_id: str):
-    job = _get_job(job_id)
+    job = _get_job_or_load(job_id)
     if not job:
         return jsonify({"error": "Not found"}), 404
     return jsonify({
@@ -221,9 +376,41 @@ def job_status(job_id: str):
     })
 
 
+@app.route("/preview/<job_id>")
+def preview(job_id: str):
+    """Full read-only newsletter preview page."""
+    job = _get_job_or_load(job_id)
+    if not job or job["status"] != "done":
+        return redirect(url_for("index"))
+    audience_cfg = AUDIENCE_CONFIGS.get(job["audience"], AUDIENCE_CONFIGS["executive"])
+    return render_template("preview.html", job=job, audience_cfg=audience_cfg)
+
+
+@app.route("/history")
+def history():
+    """Browse all previously generated newsletters."""
+    jobs = _list_saved_jobs()
+    # Also include in-memory jobs not yet saved
+    with _jobs_lock:
+        mem_ids = {j["id"] for j in jobs}
+        for j in sorted(_jobs.values(), key=lambda x: x["created_at"], reverse=True):
+            if j["id"] not in mem_ids:
+                jobs.insert(0, {
+                    "id": j["id"],
+                    "topic": j.get("topic", ""),
+                    "audience": j.get("audience", ""),
+                    "region": j.get("region", ""),
+                    "status": j.get("status", ""),
+                    "created_at": j.get("created_at", ""),
+                    "section_count": len(j.get("sections", [])),
+                    "article_count": len(j.get("articles", [])),
+                })
+    return render_template("history.html", jobs=jobs)
+
+
 @app.route("/export/<job_id>/<fmt>")
 def export_newsletter(job_id: str, fmt: str):
-    job = _get_job(job_id)
+    job = _get_job_or_load(job_id)
     if not job or job["status"] != "done":
         return "Newsletter not ready or not found.", 404
 
@@ -265,19 +452,17 @@ def export_newsletter(job_id: str, fmt: str):
 
 @app.route("/api/jobs")
 def api_jobs():
-    """Return list of recent jobs (for dev/debugging)."""
+    jobs = _list_saved_jobs()
     with _jobs_lock:
-        jobs_summary = [
-            {
-                "id": j["id"],
-                "topic": j["topic"],
-                "status": j["status"],
-                "progress": j["progress"],
-                "created_at": j["created_at"],
-            }
-            for j in sorted(_jobs.values(), key=lambda x: x["created_at"], reverse=True)[:20]
-        ]
-    return jsonify(jobs_summary)
+        present = {j["id"] for j in jobs}
+        for j in sorted(_jobs.values(), key=lambda x: x["created_at"], reverse=True):
+            if j["id"] not in present:
+                jobs.append({
+                    "id": j["id"], "topic": j["topic"],
+                    "status": j["status"], "progress": j["progress"],
+                    "created_at": j["created_at"],
+                })
+    return jsonify(jobs[:30])
 
 
 if __name__ == "__main__":

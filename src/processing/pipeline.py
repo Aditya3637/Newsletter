@@ -117,6 +117,9 @@ def run_pipeline(job: dict, update_status) -> None:
             company_spotlights=company_spotlights,
             charts=charts,
             region=region,
+            nl_title=job.get("nl_title", ""),
+            author_name=job.get("author_name", ""),
+            brand_color=job.get("brand_color", "#2563EB"),
         )
         job["sections"] = sections
         job["generated_at"] = datetime.utcnow().isoformat()

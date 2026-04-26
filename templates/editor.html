@@ -14,7 +14,7 @@
   <div class="toolbar-left">
     <div class="toolbar-topic">
       <span class="topic-icon">📰</span>
-      <span class="topic-text">{{ job.topic }}</span>
+      <span class="topic-text" title="{{ job.topic }}">{{ job.nl_title or job.topic }}</span>
       <span class="topic-audience">{{ audience_cfg.name }}</span>
     </div>
   </div>
@@ -23,12 +23,17 @@
     <button class="tool-btn" title="Italic" onclick="execFmt('italic')"><i>I</i></button>
     <button class="tool-btn" title="Underline" onclick="execFmt('underline')"><u>U</u></button>
     <span class="tool-sep"></span>
-    <button class="tool-btn" title="Heading" onclick="execFmt('formatBlock','h3')">H</button>
+    <button class="tool-btn" title="Heading" onclick="execFmt('formatBlock','h3')">H3</button>
     <button class="tool-btn" title="Bullet list" onclick="execFmt('insertUnorderedList')">☰</button>
     <button class="tool-btn" title="Undo" onclick="execFmt('undo')">↩</button>
     <button class="tool-btn" title="Redo" onclick="execFmt('redo')">↪</button>
+    <span class="tool-sep"></span>
+    <span class="word-count-label" id="wordCountLabel">— words</span>
   </div>
   <div class="toolbar-right">
+    <a href="{{ url_for('preview', job_id=job.id) }}" class="btn-preview-link" target="_blank">
+      👁 Preview
+    </a>
     <div class="export-menu" id="exportMenu">
       <button class="btn-export-trigger" onclick="toggleExportMenu()">
         Export <span class="arrow">▾</span>
@@ -68,22 +73,28 @@
     <div class="sidebar-header">Sections</div>
     <nav class="section-nav" id="sectionNav">
       {% for section in job.sections %}
-      <a
-        class="section-nav-item {% if loop.first %}active{% endif %}"
-        href="#sec-{{ section.id }}"
-        data-section="{{ section.id }}"
-        onclick="navToSection('{{ section.id }}', this)"
-      >
-        <span class="nav-page">P{{ section.page }}</span>
-        <span class="nav-sec-title">{{ section.title }}</span>
-        {% if section.editable %}<span class="nav-editable-badge">editable</span>{% endif %}
-      </a>
+      <div class="section-nav-item-wrap" data-section-id="{{ section.id }}">
+        <a
+          class="section-nav-item {% if loop.first %}active{% endif %}"
+          href="#sec-{{ section.id }}"
+          data-section="{{ section.id }}"
+          onclick="navToSection('{{ section.id }}', this); return false;"
+        >
+          <span class="nav-page">P{{ section.page }}</span>
+          <span class="nav-sec-title">{{ section.title }}</span>
+          {% if section.editable %}<span class="nav-editable-badge">editable</span>{% endif %}
+        </a>
+        <div class="reorder-btns">
+          <button class="reorder-btn" onclick="moveSection('{{ section.id }}', -1)" title="Move up">↑</button>
+          <button class="reorder-btn" onclick="moveSection('{{ section.id }}', 1)" title="Move down">↓</button>
+        </div>
+      </div>
       {% endfor %}
     </nav>
 
     <!-- Article sources panel -->
     <div class="sources-panel">
-      <div class="sources-header">Source Articles ({{ job.articles|length }})</div>
+      <div class="sources-header">Sources ({{ job.articles|length }})</div>
       <div class="sources-list">
         {% for art in job.articles[:8] %}
         <a href="{{ art.url }}" target="_blank" rel="noopener" class="source-item">
@@ -116,16 +127,12 @@
           </div>
           <div class="section-bar-right">
             {% if section.editable %}
-            <button
-              class="sec-btn"
-              onclick="toggleEdit('{{ section.id }}')"
-              id="editBtn-{{ section.id }}"
-            >✏️ Edit</button>
-            <button
-              class="sec-btn sec-btn-save hidden"
-              onclick="saveSection('{{ section.id }}')"
-              id="saveBtn-{{ section.id }}"
-            >💾 Save</button>
+            <button class="sec-btn" onclick="toggleEdit('{{ section.id }}')"
+              id="editBtn-{{ section.id }}">✏️ Edit</button>
+            <button class="sec-btn sec-btn-save hidden" onclick="saveSection('{{ section.id }}')"
+              id="saveBtn-{{ section.id }}">💾 Save</button>
+            <button class="sec-btn sec-btn-regen" onclick="openRegenModal('{{ section.id }}')"
+              title="Re-generate this section with AI">🔄 Regenerate</button>
             {% endif %}
           </div>
         </div>
@@ -134,15 +141,11 @@
         <div
           class="section-content {% if not section.editable %}readonly{% endif %}"
           id="content-{{ section.id }}"
-          data-original="{{ section.html_content | e }}"
+          oninput="updateWordCount()"
         >
           {{ section.html_content | safe }}
         </div>
       </div>
-
-      {% if not loop.last and section.page != job.sections[loop.index].page %}
-      <div class="page-break-marker">— Page Break —</div>
-      {% endif %}
       {% endfor %}
     </div>
   </div>
@@ -152,7 +155,7 @@
     <div class="panel-section">
       <div class="panel-heading">Entities Found</div>
       <div class="entity-list">
-        {% if job.entities.companies %}
+        {% if job.entities and job.entities.companies %}
         <div class="entity-group">
           <div class="entity-group-label">Companies</div>
           {% for co in job.entities.companies %}
@@ -160,20 +163,27 @@
           {% endfor %}
         </div>
         {% endif %}
-        {% if job.entities.people %}
+        {% if job.entities and job.entities.people %}
         <div class="entity-group">
           <div class="entity-group-label">People</div>
           {% for p in job.entities.people %}
-          <span class="entity-tag entity-person">{{ p.name }}{% if p.role %} · {{ p.role }}{% endif %}</span>
+          <span class="entity-tag entity-person">
+            {{ p.name }}{% if p.role %} · {{ p.role }}{% endif %}
+          </span>
           {% endfor %}
         </div>
+        {% endif %}
+        {% if not job.entities or (not job.entities.companies and not job.entities.people) %}
+        <p style="font-size:12px;color:#94A3B8">No entities extracted.</p>
         {% endif %}
       </div>
     </div>
 
-    {% if job.articles %}
+    {% set total_quotes = namespace(n=0) %}
+    {% for art in job.articles %}{% set total_quotes.n = total_quotes.n + (art.quotes|length) %}{% endfor %}
+    {% if total_quotes.n > 0 %}
     <div class="panel-section">
-      <div class="panel-heading">Quotes Extracted ({{ job.articles | sum(attribute='quotes') | list | length }})</div>
+      <div class="panel-heading">Quotes Extracted ({{ total_quotes.n }})</div>
       <div class="quotes-list">
         {% for art in job.articles %}
           {% for q in art.quotes[:1] %}
@@ -188,12 +198,37 @@
     {% endif %}
 
     <div class="panel-section">
+      <div class="panel-heading">Keyboard Shortcuts</div>
+      <div style="font-size:11px;color:#64748B;line-height:2">
+        <div><kbd>Ctrl+S</kbd> Save active section</div>
+        <div><kbd>Esc</kbd> Cancel edit</div>
+      </div>
+    </div>
+
+    <div class="panel-section">
       <div class="panel-heading">AI Disclaimer</div>
       <div class="disclaimer-text">
-        Analysis and opinion sections were generated by Claude AI and must be
-        reviewed before publication. Always verify quotes and facts against
-        the linked source articles.
+        Analysis and opinion sections were generated by Claude AI.
+        Always verify quotes and facts against the linked source articles before publishing.
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Regenerate Modal -->
+<div class="modal-overlay hidden" id="regenModal" onclick="closeRegenModal(event)">
+  <div class="modal-box">
+    <div class="modal-title">🔄 Regenerate Section</div>
+    <p class="modal-desc">Optionally give the AI specific instructions before regenerating.</p>
+    <input type="hidden" id="regenSectionId"/>
+    <textarea id="regenInstructions" class="modal-textarea"
+      placeholder="e.g. Make it shorter, use a more formal tone, focus on policy implications…"
+      rows="3"></textarea>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-cancel" onclick="closeRegenModal()">Cancel</button>
+      <button class="modal-btn modal-btn-confirm" onclick="confirmRegen()" id="regenConfirmBtn">
+        🔄 Regenerate
+      </button>
     </div>
   </div>
 </div>
@@ -206,6 +241,8 @@
 <script>
 const JOB_ID = "{{ job.id }}";
 const SAVE_URL = "{{ url_for('save_section', job_id=job.id) }}";
+const REGEN_URL = "{{ url_for('regenerate_section', job_id=job.id) }}";
+const REORDER_URL = "{{ url_for('reorder_sections', job_id=job.id) }}";
 </script>
 <script src="{{ url_for('static', filename='js/editor.js') }}"></script>
 {% endblock %}

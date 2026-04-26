@@ -228,6 +228,62 @@ def generate_intro(summaries: list[str], topic: str, tone: str) -> str:
 # Batch summarization with progress callback
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Custom / freeform section content generation
+# ---------------------------------------------------------------------------
+
+CUSTOM_SECTION_SYSTEM = textwrap.dedent("""
+    You are a professional newsletter editor. Rewrite or improve the
+    provided newsletter section content according to the user's instructions.
+    Preserve the original meaning and key facts. Keep the same general
+    structure (paragraphs, bullets, or quotes as appropriate).
+    Tone: {tone}.
+    Output ONLY the revised content as plain paragraphs (no markdown headers,
+    no preamble like "Here is the revised…").
+""").strip()
+
+
+def regenerate_section(
+    section_type: str,
+    current_content: str,
+    topic: str,
+    audience: str,
+    tone: str,
+    summaries: list[str],
+    instructions: str = "",
+) -> str:
+    """
+    Re-generate a newsletter section using AI.
+    *instructions* is optional free-text from the user (e.g. "make it shorter").
+    """
+    if section_type == "analysis":
+        extra = f"\nUser instruction: {instructions}" if instructions else ""
+        return generate_analysis(summaries, topic, audience, tone) + extra
+
+    if section_type in ("intro", "explainer"):
+        return generate_intro(summaries, topic, tone)
+
+    if section_type in ("executive_summary", "key_highlights"):
+        bullets = generate_executive_summary(summaries, topic)
+        return "\n".join(f"• {b}" for b in bullets)
+
+    # Generic rewrite for any other section type
+    system = CUSTOM_SECTION_SYSTEM.format(tone=tone)
+    base = "\n".join(f"- {s}" for s in summaries[:5])
+    user = (
+        f"Newsletter topic: {topic}\nAudience: {audience}\n"
+        f"Section type: {section_type}\n"
+        f"Recent article summaries:\n{base}\n\n"
+        f"Current section content (HTML):\n{current_content[:2000]}\n"
+        + (f"\nUser instruction: {instructions}" if instructions else "")
+    )
+    return _call(ANALYSIS_MODEL, system, user, max_tokens=700)
+
+
+# ---------------------------------------------------------------------------
+# Batch summarization with progress callback
+# ---------------------------------------------------------------------------
+
 def batch_summarize(articles: list[dict], topic: str, progress_cb=None) -> list[dict]:
     """
     Summarize and extract quotes for all articles.

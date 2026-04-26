@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Newsletter History{% endblock %}
+
+{% block content %}
+<div class="history-shell">
+  <div class="history-header">
+    <h1 class="history-title">Newsletter History</h1>
+    <a href="{{ url_for('index') }}" class="btn-new">+ New Newsletter</a>
+  </div>
+
+  {% if jobs %}
+  <div class="history-grid">
+    {% for j in jobs %}
+    <div class="history-card status-{{ j.status }}">
+      <div class="hcard-top">
+        <div class="hcard-topic">{{ j.topic }}</div>
+        <span class="hcard-status hcard-status-{{ j.status }}">
+          {% if j.status == 'done' %}✅ Done
+          {% elif j.status == 'processing' %}⚙️ Processing
+          {% elif j.status == 'error' %}❌ Error
+          {% else %}⏳ {{ j.status|title }}{% endif %}
+        </span>
+      </div>
+
+      <div class="hcard-meta">
+        <span>🌍 {{ j.region or 'India' }}</span>
+        <span>👥 {{ j.audience|title }}</span>
+        <span>📰 {{ j.article_count }} articles</span>
+        <span>📄 {{ j.section_count }} sections</span>
+      </div>
+
+      <div class="hcard-date">
+        {{ j.created_at[:10] if j.created_at else '—' }}
+      </div>
+
+      <div class="hcard-actions">
+        {% if j.status == 'done' %}
+        <a href="{{ url_for('editor', job_id=j.id) }}" class="hcard-btn hcard-btn-primary">✏️ Edit</a>
+        <a href="{{ url_for('preview', job_id=j.id) }}" class="hcard-btn">👁 Preview</a>
+        <a href="{{ url_for('export_newsletter', job_id=j.id, fmt='pdf') }}" class="hcard-btn">📄 PDF</a>
+        <a href="{{ url_for('export_newsletter', job_id=j.id, fmt='html') }}" class="hcard-btn">📧 HTML</a>
+        {% elif j.status == 'processing' %}
+        <a href="{{ url_for('progress', job_id=j.id) }}" class="hcard-btn hcard-btn-primary">View Progress</a>
+        {% else %}
+        <span class="hcard-btn hcard-btn-disabled">Unavailable</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="history-empty">
+    <div class="empty-icon">📭</div>
+    <h2>No newsletters yet</h2>
+    <p>Generate your first newsletter to see it here.</p>
+    <a href="{{ url_for('index') }}" class="btn-generate-link">Create Newsletter →</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+.history-shell { max-width: 960px; margin: 40px auto; padding: 0 24px 64px; }
+.history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+.history-title { font-size: 24px; font-weight: 800; color: #1E293B; }
+.btn-new {
+  background: #2563EB; color: #fff; padding: 10px 20px;
+  border-radius: 8px; font-weight: 600; font-size: 14px;
+  text-decoration: none; transition: background .15s;
+}
+.btn-new:hover { background: #1D4ED8; text-decoration: none; }
+.history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.history-card {
+  background: #fff; border-radius: 10px; padding: 20px;
+  border: 1.5px solid #E2E8F0; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  transition: box-shadow .15s, border-color .15s;
+}
+.history-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.1); border-color: #CBD5E1; }
+.hcard-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+.hcard-topic { font-weight: 700; font-size: 15px; color: #1E293B; line-height: 1.4; flex: 1; }
+.hcard-status { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+.hcard-status-done { background: #DCFCE7; color: #166534; }
+.hcard-status-processing { background: #FEF9C3; color: #854D0E; }
+.hcard-status-error { background: #FEE2E2; color: #991B1B; }
+.hcard-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.hcard-meta span { font-size: 11px; color: #64748B; background: #F1F5F9; padding: 2px 7px; border-radius: 4px; }
+.hcard-date { font-size: 11px; color: #94A3B8; margin-bottom: 14px; }
+.hcard-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.hcard-btn {
+  font-size: 12px; font-weight: 600; padding: 5px 10px;
+  border-radius: 6px; border: 1px solid #E2E8F0;
+  color: #475569; text-decoration: none; background: #F8FAFC;
+  transition: background .12s;
+}
+.hcard-btn:hover { background: #F1F5F9; text-decoration: none; }
+.hcard-btn-primary { background: #2563EB; color: #fff; border-color: #2563EB; }
+.hcard-btn-primary:hover { background: #1D4ED8; color: #fff; }
+.hcard-btn-disabled { opacity: .4; cursor: not-allowed; }
+.history-empty { text-align: center; padding: 80px 24px; }
+.empty-icon { font-size: 48px; margin-bottom: 16px; }
+.history-empty h2 { font-size: 20px; font-weight: 700; color: #1E293B; margin-bottom: 8px; }
+.history-empty p { color: #64748B; margin-bottom: 24px; }
+.btn-generate-link { color: #2563EB; font-weight: 700; font-size: 15px; }
+</style>
+{% endblock %}
