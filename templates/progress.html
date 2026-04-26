@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Generating — {{ job.topic }}{% endblock %}
+
+{% block content %}
+<div class="progress-shell">
+  <div class="progress-card">
+    <div class="progress-header">
+      <div class="progress-icon" id="progressIcon">⚙️</div>
+      <h2 class="progress-title">Building Your Newsletter</h2>
+      <p class="progress-topic">"{{ job.topic }}"</p>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progressBar" style="width: 0%"></div>
+    </div>
+    <div class="progress-pct" id="progressPct">0%</div>
+
+    <!-- Status message -->
+    <div class="progress-status" id="progressStatus">Starting…</div>
+
+    <!-- Step log -->
+    <div class="step-log" id="stepLog">
+      <div class="step-log-inner" id="stepLogInner"></div>
+    </div>
+
+    <!-- CTA (hidden until done) -->
+    <div id="progressCta" class="progress-cta hidden">
+      <a href="{{ url_for('editor', job_id=job.id) }}" class="btn-editor">
+        <span>Open Newsletter Editor</span>
+        <span class="btn-arrow">→</span>
+      </a>
+    </div>
+
+    <!-- Error (hidden unless error) -->
+    <div id="progressError" class="progress-error hidden">
+      <p id="errorMsg"></p>
+      <a href="{{ url_for('index') }}" class="btn-back">← Try Again</a>
+    </div>
+  </div>
+
+  <!-- Pipeline stages reference -->
+  <div class="pipeline-stages">
+    <div class="stage-item" id="stage-fetch">
+      <span class="stage-dot"></span>
+      <span class="stage-label">Fetching articles</span>
+    </div>
+    <div class="stage-item" id="stage-scrape">
+      <span class="stage-dot"></span>
+      <span class="stage-label">Extracting content</span>
+    </div>
+    <div class="stage-item" id="stage-summarize">
+      <span class="stage-dot"></span>
+      <span class="stage-label">AI summarization</span>
+    </div>
+    <div class="stage-item" id="stage-analyze">
+      <span class="stage-dot"></span>
+      <span class="stage-label">Generating analysis</span>
+    </div>
+    <div class="stage-item" id="stage-spotlights">
+      <span class="stage-dot"></span>
+      <span class="stage-label">Company spotlights</span>
+    </div>
+    <div class="stage-item" id="stage-charts">
+      <span class="stage-dot"></span>
+      <span class="stage-label">Creating charts</span>
+    </div>
+    <div class="stage-item" id="stage-assemble">
+      <span class="stage-dot"></span>
+      <span class="stage-label">Assembling newsletter</span>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const JOB_ID = "{{ job.id }}";
+const EDITOR_URL = "{{ url_for('editor', job_id=job.id) }}";
+</script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% endblock %}

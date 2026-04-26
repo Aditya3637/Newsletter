@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Editor — {{ job.topic }}{% endblock %}
+
+{% block head %}
+<style>
+  body { overflow: hidden; }
+  main { height: calc(100vh - 56px); display: flex; flex-direction: column; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Editor toolbar -->
+<div class="editor-toolbar">
+  <div class="toolbar-left">
+    <div class="toolbar-topic">
+      <span class="topic-icon">📰</span>
+      <span class="topic-text">{{ job.topic }}</span>
+      <span class="topic-audience">{{ audience_cfg.name }}</span>
+    </div>
+  </div>
+  <div class="toolbar-center">
+    <button class="tool-btn" title="Bold" onclick="execFmt('bold')"><b>B</b></button>
+    <button class="tool-btn" title="Italic" onclick="execFmt('italic')"><i>I</i></button>
+    <button class="tool-btn" title="Underline" onclick="execFmt('underline')"><u>U</u></button>
+    <span class="tool-sep"></span>
+    <button class="tool-btn" title="Heading" onclick="execFmt('formatBlock','h3')">H</button>
+    <button class="tool-btn" title="Bullet list" onclick="execFmt('insertUnorderedList')">☰</button>
+    <button class="tool-btn" title="Undo" onclick="execFmt('undo')">↩</button>
+    <button class="tool-btn" title="Redo" onclick="execFmt('redo')">↪</button>
+  </div>
+  <div class="toolbar-right">
+    <div class="export-menu" id="exportMenu">
+      <button class="btn-export-trigger" onclick="toggleExportMenu()">
+        Export <span class="arrow">▾</span>
+      </button>
+      <div class="export-dropdown" id="exportDropdown">
+        <a href="{{ url_for('export_newsletter', job_id=job.id, fmt='html') }}" class="export-option">
+          <span class="export-icon">📧</span>
+          <div>
+            <div class="export-name">Email HTML</div>
+            <div class="export-desc">Email-ready HTML with inline CSS</div>
+          </div>
+        </a>
+        <a href="{{ url_for('export_newsletter', job_id=job.id, fmt='pdf') }}" class="export-option">
+          <span class="export-icon">📄</span>
+          <div>
+            <div class="export-name">PDF Document</div>
+            <div class="export-desc">Print-ready A4 PDF, 5 pages</div>
+          </div>
+        </a>
+        <a href="{{ url_for('export_newsletter', job_id=job.id, fmt='markdown') }}" class="export-option">
+          <span class="export-icon">📝</span>
+          <div>
+            <div class="export-name">Markdown</div>
+            <div class="export-desc">For blogs, CMS, or further editing</div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Main editor layout -->
+<div class="editor-layout">
+
+  <!-- Left sidebar: section navigator -->
+  <div class="editor-sidebar">
+    <div class="sidebar-header">Sections</div>
+    <nav class="section-nav" id="sectionNav">
+      {% for section in job.sections %}
+      <a
+        class="section-nav-item {% if loop.first %}active{% endif %}"
+        href="#sec-{{ section.id }}"
+        data-section="{{ section.id }}"
+        onclick="navToSection('{{ section.id }}', this)"
+      >
+        <span class="nav-page">P{{ section.page }}</span>
+        <span class="nav-sec-title">{{ section.title }}</span>
+        {% if section.editable %}<span class="nav-editable-badge">editable</span>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+
+    <!-- Article sources panel -->
+    <div class="sources-panel">
+      <div class="sources-header">Source Articles ({{ job.articles|length }})</div>
+      <div class="sources-list">
+        {% for art in job.articles[:8] %}
+        <a href="{{ art.url }}" target="_blank" rel="noopener" class="source-item">
+          <span class="source-favicon">📰</span>
+          <span class="source-art-title">{{ art.title[:55] }}…</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Centre: newsletter preview/editor -->
+  <div class="editor-main" id="editorMain">
+    <div class="newsletter-preview" id="newsletterPreview">
+      {% for section in job.sections %}
+      <div
+        class="nl-section {% if not section.editable %}nl-section-readonly{% endif %}"
+        id="sec-{{ section.id }}"
+        data-section-id="{{ section.id }}"
+        data-page="{{ section.page }}"
+      >
+        <!-- Section header bar -->
+        <div class="section-bar">
+          <div class="section-bar-left">
+            <span class="section-page-tag">Page {{ section.page }}</span>
+            <span class="section-title-tag">{{ section.title }}</span>
+            {% if section.editable %}
+            <span class="section-edit-tag">editable</span>
+            {% endif %}
+          </div>
+          <div class="section-bar-right">
+            {% if section.editable %}
+            <button
+              class="sec-btn"
+              onclick="toggleEdit('{{ section.id }}')"
+              id="editBtn-{{ section.id }}"
+            >✏️ Edit</button>
+            <button
+              class="sec-btn sec-btn-save hidden"
+              onclick="saveSection('{{ section.id }}')"
+              id="saveBtn-{{ section.id }}"
+            >💾 Save</button>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Section content -->
+        <div
+          class="section-content {% if not section.editable %}readonly{% endif %}"
+          id="content-{{ section.id }}"
+          data-original="{{ section.html_content | e }}"
+        >
+          {{ section.html_content | safe }}
+        </div>
+      </div>
+
+      {% if not loop.last and section.page != job.sections[loop.index].page %}
+      <div class="page-break-marker">— Page Break —</div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Right sidebar: context panel -->
+  <div class="editor-right-panel">
+    <div class="panel-section">
+      <div class="panel-heading">Entities Found</div>
+      <div class="entity-list">
+        {% if job.entities.companies %}
+        <div class="entity-group">
+          <div class="entity-group-label">Companies</div>
+          {% for co in job.entities.companies %}
+          <span class="entity-tag entity-company">{{ co }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if job.entities.people %}
+        <div class="entity-group">
+          <div class="entity-group-label">People</div>
+          {% for p in job.entities.people %}
+          <span class="entity-tag entity-person">{{ p.name }}{% if p.role %} · {{ p.role }}{% endif %}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if job.articles %}
+    <div class="panel-section">
+      <div class="panel-heading">Quotes Extracted ({{ job.articles | sum(attribute='quotes') | list | length }})</div>
+      <div class="quotes-list">
+        {% for art in job.articles %}
+          {% for q in art.quotes[:1] %}
+          <div class="quote-card">
+            <div class="quote-text">"{{ q.quote[:100] }}{% if q.quote|length > 100 %}…{% endif %}"</div>
+            <div class="quote-attr">— {{ q.speaker }}{% if q.title %}, {{ q.title }}{% endif %}</div>
+          </div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="panel-section">
+      <div class="panel-heading">AI Disclaimer</div>
+      <div class="disclaimer-text">
+        Analysis and opinion sections were generated by Claude AI and must be
+        reviewed before publication. Always verify quotes and facts against
+        the linked source articles.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save toast -->
+<div class="toast hidden" id="saveToast">✅ Section saved</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const JOB_ID = "{{ job.id }}";
+const SAVE_URL = "{{ url_for('save_section', job_id=job.id) }}";
+</script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+{% endblock %}

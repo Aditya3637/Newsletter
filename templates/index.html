@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}AI Newsletter Creator — Generate Industry Newsletters{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge">AI-Powered</div>
+    <h1 class="hero-title">Create Professional Newsletters<br/>in Minutes, Not Hours</h1>
+    <p class="hero-subtitle">
+      Automatically research, summarize, and assemble a 5-page industry newsletter
+      from live news sources — powered by Claude AI.
+    </p>
+  </div>
+</div>
+
+<div class="form-shell">
+  <form id="generateForm" action="{{ url_for('generate') }}" method="POST" class="gen-form">
+
+    <!-- Topic -->
+    <div class="form-section">
+      <label class="form-label" for="topic">
+        <span class="label-icon">🎯</span>
+        Newsletter Topic
+        <span class="label-required">*</span>
+      </label>
+      <input
+        id="topic"
+        name="topic"
+        type="text"
+        class="form-input"
+        placeholder="e.g. Renewable Energy in India, Indian Capital Markets, AI & Technology India…"
+        required
+        autocomplete="off"
+        maxlength="120"
+      />
+      <div class="form-hint">Be specific for better results. Include industry and region (e.g. "Solar Energy India").</div>
+    </div>
+
+    <!-- Audience -->
+    <div class="form-section">
+      <label class="form-label">
+        <span class="label-icon">👥</span>
+        Target Audience
+      </label>
+      <div class="audience-cards">
+        {% for key, cfg in audiences.items() %}
+        <label class="audience-card {% if key == 'executive' %}selected{% endif %}" for="aud-{{ key }}">
+          <input
+            type="radio"
+            id="aud-{{ key }}"
+            name="audience"
+            value="{{ key }}"
+            {% if key == 'executive' %}checked{% endif %}
+          />
+          <div class="card-icon">{{ cfg.icon }}</div>
+          <div class="card-name">{{ cfg.name }}</div>
+          <div class="card-desc">{{ cfg.description }}</div>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Advanced Options (collapsible) -->
+    <details class="advanced-opts">
+      <summary class="advanced-toggle">
+        <span>⚙️ Advanced Options</span>
+        <span class="toggle-arrow">▼</span>
+      </summary>
+      <div class="advanced-body">
+        <div class="form-row">
+          <div class="form-col">
+            <label class="form-label" for="region">Region Focus</label>
+            <select id="region" name="region" class="form-select">
+              <option value="India" selected>🇮🇳 India</option>
+              <option value="Global">🌍 Global</option>
+              <option value="US">🇺🇸 United States</option>
+              <option value="Asia">🌏 Asia-Pacific</option>
+              <option value="Europe">🇪🇺 Europe</option>
+            </select>
+          </div>
+          <div class="form-col">
+            <label class="form-label" for="time_range">Time Range</label>
+            <select id="time_range" name="time_range" class="form-select">
+              <option value="7d" selected>Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="90d">Last 3 months</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <button type="submit" class="btn-generate" id="generateBtn">
+      <span class="btn-icon">✨</span>
+      Generate Newsletter
+    </button>
+
+    <p class="form-disclaimer">
+      This tool fetches publicly available news articles and uses Claude AI to
+      summarize and synthesize content. Always review AI-generated text for
+      accuracy before distribution.
+    </p>
+  </form>
+</div>
+
+<!-- Feature highlights -->
+<div class="features-grid">
+  <div class="feature-card">
+    <div class="feature-icon">🔍</div>
+    <h3>Smart Research</h3>
+    <p>Automatically gathers relevant articles from multiple free news sources and RSS feeds.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">🤖</div>
+    <h3>AI Summarization</h3>
+    <p>Claude AI distills each article into crisp, newsletter-ready summaries with attribution.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">📊</div>
+    <h3>Data Visualization</h3>
+    <p>Auto-generates relevant charts and infographics to support key data points.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">✏️</div>
+    <h3>Full Editorial Control</h3>
+    <p>Review, edit, and refine every section before exporting to HTML, PDF, or Markdown.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">📤</div>
+    <h3>Multi-Format Export</h3>
+    <p>Export as email-ready HTML, print-quality PDF, or Markdown for blogs and CMS.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">🔗</div>
+    <h3>Source Attribution</h3>
+    <p>Every fact and quote is traceable to its original source with direct links.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% endblock %}
